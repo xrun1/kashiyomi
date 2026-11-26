@@ -70,6 +70,7 @@ class State(BaseModel):
 
 
 state = State()
+lrc_cache: dict[str, str | None] = {}
 
 
 @asynccontextmanager
@@ -110,8 +111,14 @@ async def fetch(url: str) -> httpx.Response:
 
 async def fetch_thwiki(
     query: str, index: int = 1, lang: Literal["all", "ja", "zh"] = "ja",
-) -> httpx.Response:
-    return await fetch(f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc")
+) -> str | None:
+    if query not in lrc_cache:
+        r = await fetch(f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc")
+        if r.status_code == 404:
+            lrc_cache[query] = None
+        else:
+            lrc_cache[query] = r.content.decode(errors="ignore")
+    return lrc_cache[query]
 
 
 @app.get("/state", response_class=EventSourceResponse)
@@ -137,22 +144,21 @@ async def update() -> AsyncIterable[State]:
             ft = full_title(info.title, info.album_artist)
             state.notice = f"Looking up {ft}..."
             yield state
-            reply = await fetch_thwiki(ft)
+            lrc = await fetch_thwiki(ft)
 
-            if reply.status_code == 404:
+            if not lrc:
                 state.notice = f"Looking up {info.title}..."
                 yield state
-                reply = await fetch_thwiki(info.title)
+                lrc = await fetch_thwiki(info.title)
 
-            if reply.status_code == 404:
+            if not lrc:
                 state.notice = f"No lyrics found for {info.title}"
                 state.lyrics = []
                 yield state
             else:
                 state.title, state.album_artist = info.title, info.album_artist
                 state.notice = None
-                parsed = pylrc.parse(reply.content.decode(errors="ignore"))
-                state.lyrics = [(ln.time, ln.text) for ln in parsed]
+                state.lyrics = [(ln.time, ln.text) for ln in pylrc.parse(lrc)]
                 yield state
 
         prev_line = state.active_line
