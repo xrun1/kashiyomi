@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>{{DISPLAY_NAME}}</title>
+
+        <meta charset=utf-8>
+        <meta name=viewport content="width=device-width">
+        <meta name=referrer content=same-origin>
+
+        <link rel=stylesheet href=/style/init.css>
+        <link rel=icon href=/style/favicon.ico type=image/x-icon>
+    </head>
+    <body>
+        <div id=not-found class=hide>Not found</div>
+        <div id=lyrics></div>
+
+        <script>
+            const holder = document.querySelector("#lyrics")
+            const notFound = document.querySelector("#not-found")
+            let old = {}
+            let data = {}
+
+            function rebuildLines() {
+                holder.replaceChildren(...data?.lyrics?.map(ln => {
+                    if (! ln[1]) return document.createElement("br")
+                    const el = document.createElement("div")
+                    el.textContent = ln[1] || " "
+                    return el
+                }))
+                changeActive()
+
+                if (data?.lyrics?.length) {
+                    notFound.classList.add("hide")
+                } else {
+                    notFound.classList.remove("hide")
+                }
+            }
+
+            function changeActive() {
+                holder.children[old.active_line]?.classList.remove("active")
+                const active = holder.children[data.active_line]
+                if (! active) return
+                active.classList.add("active")
+                active.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                    inline: "center",
+                });
+            }
+
+            async function update() {
+                const reply = await fetch("/update.json")
+                if (! reply.ok) throw new Error(reply)
+                old = data
+                data = await reply.json()
+                if (data.title != old.title) rebuildLines()
+                if (data.active_line != old.active_line) changeActive(old)
+            }
+
+            async function loop() {
+                let delay = 100
+                try {
+                    await update();
+                } catch (err) {
+                    console.error(err);
+                    delay = 3000
+                } finally {
+                    setTimeout(loop, delay);
+                }
+            }
+
+            loop()
+        </script>
+    </body>
+</html>

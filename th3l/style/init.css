@@ -1,0 +1,9 @@
+@import "normalize.css";
+@import "fonts.css";
+@import "general.css";
+
+:root {
+    --backgrounds: lightyellow;
+    --text: black;
+    --accent: crimson;
+}

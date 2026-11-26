@@ -1,0 +1,35 @@
+html {
+    font-size: 62.5%;
+}
+
+body {
+    background-color: var(--backgrounds);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 1.6rem;
+    padding: 1rem;
+
+    display: grid;
+    place-items: center;
+    height: 100vh;
+}
+
+#lyrics {
+    text-align: center;
+}
+
+#lyrics .active {
+    color: var(--accent);
+}
+
+#lyrics br + br {
+    display: none;
+}
+
+#not-found {
+    opacity: 0.5;
+}
+
+.hide {
+    display: none;
+}
