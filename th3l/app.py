@@ -5,7 +5,6 @@ import logging
 import os
 from collections.abc import AsyncIterable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from threading import Event
 from typing import Literal
 
@@ -52,19 +51,12 @@ def full_title(title: str | None, album_artist: str | None = None) -> str:
     return title or ""
 
 
-@dataclass
-class Notice:
-    message: str = ""
-
-    def __post_init__(self) -> None:
-        print(self.message)
-
-
 class State(BaseModel):
     title: str | None = None
     album_artist: str | None = None
     lyrics: list[tuple[float, str]] = []
     active_line: int = -1
+    notice: str | None = None
 
     @computed_field
     @property
@@ -123,10 +115,10 @@ async def fetch_thwiki(
 
 
 @app.get("/state", response_class=EventSourceResponse)
-async def update() -> AsyncIterable[Notice | State]:
+async def update() -> AsyncIterable[State]:
+    yield state
     while True:
         await asyncio.sleep(0.1)
-        change = False
 
         mediamanager = await MediaManager.request_async()
         if not (sessions := mediamanager.get_sessions()):
@@ -142,22 +134,26 @@ async def update() -> AsyncIterable[Notice | State]:
         if info.title and (info.title, info.album_artist) != (
             state.title, state.album_artist,
         ):
-            change = True
-            state.title, state.album_artist = info.title, info.album_artist
-            yield Notice(f"Looking up {state.full_title}...")
-            reply = await fetch_thwiki(state.full_title)
+            ft = full_title(info.title, info.album_artist)
+            state.notice = f"Looking up {ft}..."
+            yield state
+            reply = await fetch_thwiki(ft)
 
             if reply.status_code == 404:
-                yield Notice(f"Looking up {state.title}...")
-                reply = await fetch_thwiki(state.title)
+                state.notice = f"Looking up {info.title}..."
+                yield state
+                reply = await fetch_thwiki(info.title)
 
             if reply.status_code == 404:
-                yield Notice(f"No lyrics found for {state.title}")
+                state.notice = f"No lyrics found for {info.title}"
                 state.lyrics = []
+                yield state
             else:
-                yield Notice()
+                state.title, state.album_artist = info.title, info.album_artist
+                state.notice = None
                 parsed = pylrc.parse(reply.content.decode(errors="ignore"))
                 state.lyrics = [(ln.time, ln.text) for ln in parsed]
+                yield state
 
         prev_line = state.active_line
         state.active_line = -1
@@ -174,9 +170,6 @@ async def update() -> AsyncIterable[Notice | State]:
                     break
 
         if state.active_line != prev_line:
-            change = True
-
-        if change:
             yield state
 
 

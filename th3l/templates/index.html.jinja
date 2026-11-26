@@ -45,15 +45,11 @@
             const source = new EventSource("/state")
             source.addEventListener("error", console.error)
             source.addEventListener("message", event => {
-                parsed = JSON.parse(event.data)
-                if ("message" in parsed) {
-                    notice.textContent = parsed.message
-                } else {
-                    old = state
-                    state = parsed
-                    if (state.title != old.title) rebuildLines()
-                    if (state.active_line != old.active_line) changeActive(old)
-                }
+                old = state
+                state = JSON.parse(event.data)
+                notice.textContent = state.notice ?? ""
+                if (state.full_title != old.full_title) rebuildLines()
+                if (state.active_line != old.active_line) changeActive(old)
             })
         </script>
     </body>
