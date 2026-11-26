@@ -26,10 +26,15 @@ body {
     display: none;
 }
 
-#not-found {
+#notice {
     opacity: 0.5;
+    position: fixed;
+    top: 1rem;
+    margin: auto;
+    background: var(--backgrounds);
+    z-index: 10;
 }
 
-.hide {
+#notice:empty {
     display: none;
 }

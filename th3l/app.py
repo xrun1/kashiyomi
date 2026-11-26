@@ -5,6 +5,7 @@ import logging
 import os
 from collections.abc import AsyncIterable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from threading import Event
 from typing import Literal
 
@@ -21,7 +22,7 @@ from fastapi.sse import EventSourceResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from httpx import AsyncClient
-from py_now_playing.core import MediaInfo, PyNowPlaying
+from py_now_playing.core import PyNowPlaying
 from pydantic import BaseModel, computed_field
 from winrt.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionManager as MediaManager,
@@ -49,6 +50,14 @@ def full_title(title: str | None, album_artist: str | None = None) -> str:
     if title and album_artist:
         return f"{title}（{album_artist}）"  # noqa: RUF001
     return title or ""
+
+
+@dataclass
+class Notice:
+    message: str = ""
+
+    def __post_init__(self) -> None:
+        print(self.message)
 
 
 class State(BaseModel):
@@ -114,7 +123,7 @@ async def fetch_thwiki(
 
 
 @app.get("/state", response_class=EventSourceResponse)
-async def update() -> AsyncIterable[State]:
+async def update() -> AsyncIterable[Notice | State]:
     while True:
         await asyncio.sleep(0.1)
         change = False
@@ -135,14 +144,18 @@ async def update() -> AsyncIterable[State]:
         ):
             change = True
             state.title, state.album_artist = info.title, info.album_artist
+            yield Notice(f"Looking up {state.full_title}...")
             reply = await fetch_thwiki(state.full_title)
 
             if reply.status_code == 404:
+                yield Notice(f"Looking up {state.title}...")
                 reply = await fetch_thwiki(state.title)
 
             if reply.status_code == 404:
+                yield Notice(f"No lyrics found for {state.title}")
                 state.lyrics = []
             else:
+                yield Notice()
                 parsed = pylrc.parse(reply.content.decode(errors="ignore"))
                 state.lyrics = [(ln.time, ln.text) for ln in parsed]
 

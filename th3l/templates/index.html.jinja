@@ -11,12 +11,12 @@
         <link rel=icon href=/style/favicon.ico type=image/x-icon>
     </head>
     <body>
-        <div id=not-found class=hide>Not found</div>
+        <div id=notice></div>
         <div id=lyrics></div>
 
         <script>
             const holder = document.querySelector("#lyrics")
-            const notFound = document.querySelector("#not-found")
+            const notice = document.querySelector("#notice")
             let old = {}
             let state = {}
 
@@ -28,12 +28,6 @@
                     return el
                 }))
                 changeActive()
-
-                if (state?.lyrics?.length) {
-                    notFound.classList.add("hide")
-                } else {
-                    notFound.classList.remove("hide")
-                }
             }
 
             function changeActive() {
@@ -51,10 +45,15 @@
             const source = new EventSource("/state")
             source.addEventListener("error", console.error)
             source.addEventListener("message", event => {
-                old = state
-                state = JSON.parse(event.data)
-                if (state.title != old.title) rebuildLines()
-                if (state.active_line != old.active_line) changeActive(old)
+                parsed = JSON.parse(event.data)
+                if ("message" in parsed) {
+                    notice.textContent = parsed.message
+                } else {
+                    old = state
+                    state = parsed
+                    if (state.title != old.title) rebuildLines()
+                    if (state.active_line != old.active_line) changeActive(old)
+                }
             })
         </script>
     </body>
