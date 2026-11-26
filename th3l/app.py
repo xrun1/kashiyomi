@@ -117,6 +117,7 @@ async def fetch_thwiki(
 async def update() -> AsyncIterable[State]:
     while True:
         await asyncio.sleep(0.1)
+        change = False
 
         mediamanager = await MediaManager.request_async()
         if not (sessions := mediamanager.get_sessions()):
@@ -132,6 +133,7 @@ async def update() -> AsyncIterable[State]:
         if info.title and (info.title, info.album_artist) != (
             state.title, state.album_artist,
         ):
+            change = True
             state.title, state.album_artist = info.title, info.album_artist
             reply = await fetch_thwiki(state.full_title)
 
@@ -144,6 +146,7 @@ async def update() -> AsyncIterable[State]:
                 parsed = pylrc.parse(reply.content.decode(errors="ignore"))
                 state.lyrics = [(ln.time, ln.text) for ln in parsed]
 
+        prev_line = state.active_line
         state.active_line = -1
 
         if (
@@ -157,7 +160,11 @@ async def update() -> AsyncIterable[State]:
                     state.active_line = i
                     break
 
-        yield state
+        if state.active_line != prev_line:
+            change = True
+
+        if change:
+            yield state
 
 
 @app.get("/")
