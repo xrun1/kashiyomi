@@ -18,10 +18,10 @@
             const holder = document.querySelector("#lyrics")
             const notFound = document.querySelector("#not-found")
             let old = {}
-            let data = {}
+            let state = {}
 
             function rebuildLines() {
-                holder.replaceChildren(...data?.lyrics?.map(ln => {
+                holder.replaceChildren(...state?.lyrics?.map(ln => {
                     if (! ln[1]) return document.createElement("br")
                     const el = document.createElement("div")
                     el.textContent = ln[1] || " "
@@ -29,7 +29,7 @@
                 }))
                 changeActive()
 
-                if (data?.lyrics?.length) {
+                if (state?.lyrics?.length) {
                     notFound.classList.add("hide")
                 } else {
                     notFound.classList.remove("hide")
@@ -38,7 +38,7 @@
 
             function changeActive() {
                 holder.children[old.active_line]?.classList.remove("active")
-                const active = holder.children[data.active_line]
+                const active = holder.children[state.active_line]
                 if (! active) return
                 active.classList.add("active")
                 active.scrollIntoView({
@@ -48,28 +48,14 @@
                 });
             }
 
-            async function update() {
-                const reply = await fetch("/update.json")
-                if (! reply.ok) throw new Error(reply)
-                old = data
-                data = await reply.json()
-                if (data.title != old.title) rebuildLines()
-                if (data.active_line != old.active_line) changeActive(old)
-            }
-
-            async function loop() {
-                let delay = 100
-                try {
-                    await update();
-                } catch (err) {
-                    console.error(err);
-                    delay = 3000
-                } finally {
-                    setTimeout(loop, delay);
-                }
-            }
-
-            loop()
+            const source = new EventSource("/state")
+            source.addEventListener("error", console.error)
+            source.addEventListener("message", event => {
+                old = state
+                state = JSON.parse(event.data)
+                if (state.title != old.title) rebuildLines()
+                if (state.active_line != old.active_line) changeActive(old)
+            })
         </script>
     </body>
 </html>

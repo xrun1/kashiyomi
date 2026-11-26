@@ -37,7 +37,6 @@ def run() -> None:
         reload=bool(rdir),
         reload_dirs=[str(rdir)] if rdir else [],
         timeout_graceful_shutdown=0,
-        log_level="warning",
     )
 
 

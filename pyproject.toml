@@ -3,7 +3,7 @@ name = "th3l"
 version = "0.1.0"
 requires-python = "==3.12.*"
 dependencies = [
-    "fastapi>=0.115.12,<0.116",
+    "fastapi>=0.165.0,<0.166",
     "jinja2>=3.1.6,<3.2",
     "uvicorn>=0.34.2,<0.35",
     "docopt-ng>=0.9.0,<0.10",
@@ -11,6 +11,7 @@ dependencies = [
     "py-now-playing",
     "pylrc>=0.1.2",
     "backoff>=2.2.1",
+    "pydantic>=2.14.4",
 ]
 
 [dependency-groups]

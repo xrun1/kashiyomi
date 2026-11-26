@@ -3,8 +3,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from collections.abc import AsyncIterable
 from contextlib import asynccontextmanager
 from threading import Event
+from typing import Literal
 
 import backoff
 import httpx
@@ -13,13 +15,14 @@ import pylrc
 from fastapi import FastAPI, Request
 from fastapi.responses import (
     HTMLResponse,
-    JSONResponse,
     Response,
 )
+from fastapi.sse import EventSourceResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from httpx import AsyncClient, HTTPStatusError
+from httpx import AsyncClient
 from py_now_playing.core import MediaInfo, PyNowPlaying
+from pydantic import BaseModel, computed_field
 from winrt.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionManager as MediaManager,
 )
@@ -35,16 +38,37 @@ LOADER = jinja2.PackageLoader(NAME, "templates")
 ENV = jinja2.Environment(loader=LOADER, autoescape=jinja2.select_autoescape())
 TEMPLATES = Jinja2Templates(env=ENV)
 EXIT = Event()
-API = "https://lyrics.thwiki.cc/{title}.{index}.{lang}.lrc"
 net = AsyncClient(follow_redirects=True, timeout=20)
-
-playing: MediaInfo | None = None
-lyrics: list[tuple[float, str]] = []
-active_line: int = -1
 
 if os.getenv("UVICORN_RELOAD"):
     # Fix browser reusing cached files at reload despite disk modifications
     StaticFiles.is_not_modified = lambda *_, **_kws: False
+
+
+def full_title(title: str | None, album_artist: str | None = None) -> str:
+    if title and album_artist:
+        return f"{title}（{album_artist}）"  # noqa: RUF001
+    return title or ""
+
+
+class State(BaseModel):
+    title: str | None = None
+    album_artist: str | None = None
+    lyrics: list[tuple[float, str]] = []
+    active_line: int = -1
+
+    @computed_field
+    @property
+    def full_title(self) -> str:
+        return full_title(self.title, self.album_artist)
+
+    @computed_field
+    @property
+    def is_timed(self) -> bool:
+        return bool(self.lyrics and self.lyrics[-1][0] != 0)
+
+
+state = State()
 
 
 @asynccontextmanager
@@ -83,73 +107,63 @@ async def fetch(url: str) -> httpx.Response:
     return r
 
 
-@app.get("/update.json")
-async def update() -> JSONResponse:
-    global playing, lyrics, active_line  # noqa: PLW0603
+async def fetch_thwiki(
+    query: str, index: int = 1, lang: Literal["all", "ja", "zh"] = "ja",
+) -> httpx.Response:
+    return await fetch(f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc")
 
-    def resp() -> JSONResponse:
-        title = ""
-        if playing and playing.album_artist and playing.title:
-            title = f"{playing.title} ({playing.album_artist})"
-        elif playing and playing.title:
-            title = playing.title
 
-        return JSONResponse({
-            "title": title,
-            "active_line": active_line,
-            "lyrics": lyrics,
-        })
+@app.get("/state", response_class=EventSourceResponse)
+async def update() -> AsyncIterable[State]:
+    while True:
+        await asyncio.sleep(0.1)
 
-    mediamanager = await MediaManager.request_async()
-    if not (sessions := mediamanager.get_sessions()):
-        return resp()
+        mediamanager = await MediaManager.request_async()
+        if not (sessions := mediamanager.get_sessions()):
+            continue
 
-    if not (active_amuids := [s.source_app_user_model_id for s in sessions]):
-        return resp()
-    # print(active_amuids)
+        if not (active := [s.source_app_user_model_id for s in sessions]):
+            continue
 
-    pnp = await PyNowPlaying.create(aumid=active_amuids[0])
-    if not (info := await pnp.get_media_info()):
-        return resp()
+        pnp = await PyNowPlaying.create(aumid=active[0])
+        if not (info := await pnp.get_media_info()):
+            continue
 
-    if info != playing:
-        playing = info
+        if info.title and (info.title, info.album_artist) != (
+            state.title, state.album_artist,
+        ):
+            state.title, state.album_artist = info.title, info.album_artist
+            reply = await fetch_thwiki(state.full_title)
 
-        i = 1
-        lang = "ja"
-        title = f"{info.title}（{info.album_artist}）"  # noqa: RUF001
+            if reply.status_code == 404:
+                reply = await fetch_thwiki(state.title)
 
-        reply = await fetch(API.format(title=title, index=i, lang=lang))
+            if reply.status_code == 404:
+                state.lyrics = []
+            else:
+                parsed = pylrc.parse(reply.content.decode(errors="ignore"))
+                state.lyrics = [(ln.time, ln.text) for ln in parsed]
 
-        if reply.status_code == 404:
-            title = info.title
-            reply = await fetch(API.format(title=title, index=i, lang=lang))
+        state.active_line = -1
 
-        if reply.status_code == 404:
-            lyrics = []
-        else:
-            parsed = pylrc.parse(reply.content.decode(errors="ignore"))
-            lyrics = [(ln.time, ln.text) for ln in parsed]
-
-    has_times = lyrics and lyrics[-1][0] != 0
-    active_line = -1
-
-    if has_times and (tl := await pnp.get_interpolated_timeline_properties()):
-        if tl.position:
+        if (
+            state.is_timed
+            and (tl := await pnp.get_interpolated_timeline_properties())
+            and tl.position
+        ):
             pos = tl.position.total_seconds()
-            for i, (start, _) in reversed(list(enumerate(lyrics))):
+            for i, (start, _) in reversed(list(enumerate(state.lyrics))):
                 if pos >= start:
-                    active_line = i
+                    state.active_line = i
                     break
 
-    return resp()
+        yield state
 
 
 @app.get("/")
 async def browse(request: Request) -> Response:
     passthrough = {type, getattr}
-
-    return TEMPLATES.TemplateResponse("index.html.jinja", {
+    return TEMPLATES.TemplateResponse(request, "index.html.jinja", {
         x.__name__: x for x in passthrough
     } | {
         "request": request,
