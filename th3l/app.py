@@ -37,6 +37,7 @@ RETRIABLE_STATUS = {
 LOADER = jinja2.PackageLoader(NAME, "templates")
 ENV = jinja2.Environment(loader=LOADER, autoescape=jinja2.select_autoescape())
 TEMPLATES = Jinja2Templates(env=ENV)
+UPDATE = Event()
 EXIT = Event()
 net = AsyncClient(follow_redirects=True, timeout=20)
 
@@ -151,12 +152,13 @@ async def update() -> AsyncIterable[State]:
                 yield state
                 lrc = await fetch_thwiki(info.title)
 
+            state.title, state.album_artist = info.title, info.album_artist
+
             if not lrc:
                 state.notice = f"No lyrics found for {info.title}"
                 state.lyrics = []
                 yield state
             else:
-                state.title, state.album_artist = info.title, info.album_artist
                 state.notice = None
                 state.lyrics = [(ln.time, ln.text) for ln in pylrc.parse(lrc)]
                 yield state
