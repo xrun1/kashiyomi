@@ -14,18 +14,6 @@ body {
     height: 100vh;
 }
 
-#lyrics {
-    text-align: center;
-}
-
-#lyrics .active {
-    color: var(--accent);
-}
-
-#lyrics br + br {
-    display: none;
-}
-
 #notice {
     opacity: 0.5;
     position: fixed;
@@ -36,5 +24,29 @@ body {
 }
 
 #notice:empty {
+    display: none;
+}
+
+nav:has(> *):not(:has(> * + *)) {
+    display: none;
+}
+
+nav > :not(.active) {
+    opacity: 0.5;
+}
+
+#lyrics {
+    text-align: center;
+}
+
+#lyrics .content:not(.active) {
+    display: none;
+}
+
+#lyrics .content .active {
+    color: var(--accent);
+}
+
+#lyrics .content br + br {
     display: none;
 }

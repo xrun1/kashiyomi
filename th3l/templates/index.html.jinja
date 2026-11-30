@@ -12,44 +12,76 @@
     </head>
     <body>
         <div id=notice></div>
-        <div id=lyrics></div>
+        <div id=lyrics>
+            <nav></nav>
+            <div></div>
+        </div>
 
         <script>
-            const holder = document.querySelector("#lyrics")
             const notice = document.querySelector("#notice")
-            let old = {}
-            let state = {}
+            const nav = document.querySelector("#lyrics > nav")
+            const holder = document.querySelector("#lyrics > div")
+            const source = new EventSource("/events")
 
-            function rebuildLines() {
-                holder.replaceChildren(...state?.lyrics?.map(ln => {
-                    if (! ln[1]) return document.createElement("br")
-                    const el = document.createElement("div")
-                    el.textContent = ln[1] || " "
-                    return el
-                }))
-                changeActive()
+            function setActiveChild(child) {
+                child.parentNode.childNodes.forEach(
+                    el => el.classList.remove("active")
+                )
+                child.classList.add("active")
             }
 
-            function changeActive() {
-                holder.children[old.active_line]?.classList.remove("active")
-                const active = holder.children[state.active_line]
-                if (! active) return
-                active.classList.add("active")
-                active.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
-                    inline: "center",
-                });
-            }
-
-            const source = new EventSource("/state")
             source.addEventListener("error", console.error)
-            source.addEventListener("message", event => {
-                old = state
-                state = JSON.parse(event.data)
-                notice.textContent = state.notice ?? ""
-                if (state.full_title != old.full_title) rebuildLines()
-                if (state.active_line != old.active_line) changeActive(old)
+            source.addEventListener("message", message => {
+                event = JSON.parse(message.data)
+                console.log(event)
+
+                if (event.type === "Notice") {
+                    notice.textContent = event.notice
+
+                } else if (event.type === "SetTrack") {
+                    nav.replaceChildren()
+                    holder.replaceChildren()
+
+                } else if (event.type === "SetLyrics") {
+                    const content = document.createElement("div")
+                    content.classList.add("content")
+                    content.setAttribute("for", event.tab)
+                    content.append(...event.lyrics.lines.map(ln => {
+                        if (! ln[1]) return document.createElement("br")
+                        const el = document.createElement("div")
+                        el.textContent = ln[1]
+                        return el
+                    }))
+                    holder.append(content)
+
+                    const btn = document.createElement("button")
+                    btn.textContent = event.tab || "Default"
+                    btn.setAttribute("for", event.tab)
+                    btn.onclick = () => {
+                        setActiveChild(btn)
+                        setActiveChild(content)
+                    }
+                    nav.append(btn)
+
+                    if (nav.childElementCount === 1) {
+                        setActiveChild(content)
+                        setActiveChild(btn)
+                    }
+                
+                } else if (event.type === "SetActiveLine") {
+                    holder.childNodes.forEach(content => {
+                        if (content.getAttribute("for") != event.tab) return
+                        const line = content.childNodes[event.line]
+                        if (! line) return
+                        setActiveChild(line)
+                        if (! content.classList.contains("active")) return
+                        line.scrollIntoView({
+                            behavior: "smooth",
+                            block: "center",
+                            inline: "center",
+                        })
+                    })
+                }
             })
         </script>
     </body>
