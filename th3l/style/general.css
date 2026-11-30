@@ -7,7 +7,7 @@ body {
     color: var(--text);
     font-family: var(--sans);
     font-size: 1.6rem;
-    padding: 1rem;
+    padding-inline: 0.75rem;
 
     display: grid;
     place-items: center;
@@ -31,8 +31,25 @@ nav:has(> *):not(:has(> * + *)) {
     display: none;
 }
 
-nav > :not(.active) {
-    opacity: 0.5;
+nav {
+    padding-block: 0.75rem;
+    font-size: 0.9rem;
+}
+
+nav > button {
+    background: none;
+    border: none;
+    color: var(--accent);
+    cursor: pointer;
+}
+
+nav > button:not(.active) {
+    color: var(--text);
+    opacity: 0.75;
+}
+
+nav > button:hover {
+    color: var(--accent);
 }
 
 #lyrics {
