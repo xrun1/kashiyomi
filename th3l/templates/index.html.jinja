@@ -39,6 +39,7 @@
                     notice.textContent = event.msg
 
                 } else if (event.type === "SetTrack") {
+                    document.title = event.title + " | {{DISPLAY_NAME}}"
                     nav.replaceChildren()
                     holder.replaceChildren()
 
