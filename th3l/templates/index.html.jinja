@@ -74,12 +74,24 @@
                         const line = content.childNodes[event.line]
                         if (! line) return
                         setActiveChild(line)
+
                         if (! content.classList.contains("active")) return
-                        line.scrollIntoView({
-                            behavior: "smooth",
-                            block: "center",
-                            inline: "center",
-                        })
+                        const rect = line.getBoundingClientRect()
+                        
+                        if (rect.bottom >= window.innerHeight) {
+                            line.scrollIntoView({
+                                behavior: "smooth",
+                                block: "start",
+                                inline: "nearest",
+                            })
+                        } else if (rect.top < 0) {
+                            line.scrollIntoView({
+                                behavior: "smooth",
+                                block: "center",
+                                inline: "nearest",
+                            })
+
+                        }
                     })
                 }
             })
