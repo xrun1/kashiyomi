@@ -8,6 +8,7 @@ body {
     font-family: var(--sans);
     font-size: 1.6rem;
     padding-inline: 0.75rem;
+    padding-top: 0.75rem;
 
     display: grid;
     place-items: center;
@@ -34,7 +35,7 @@ nav:has(> *):not(:has(> * + *)) {
 }
 
 nav {
-    padding-block: 0.75rem;
+    padding-bottom: 0.75rem;
     font-size: 0.9rem;
 }
 
