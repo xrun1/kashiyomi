@@ -97,12 +97,6 @@ app = FastAPI(default_response_class=HTMLResponse, lifespan=life, debug=True)
 app.mount("/style", StaticFiles(packages=[(NAME, "style")]), name="style")
 
 
-def full_title(title: str | None, album_artist: str | None = None) -> str:
-    if title and album_artist:
-        return f"{title}（{album_artist}）"  # noqa: RUF001
-    return title or ""
-
-
 def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
     if not title:
         return []
