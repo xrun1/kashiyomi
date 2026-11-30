@@ -49,12 +49,6 @@ if os.getenv("UVICORN_RELOAD"):
     StaticFiles.is_not_modified = lambda *_, **_kws: False
 
 
-def full_title(title: str | None, album_artist: str | None = None) -> str:
-    if title and album_artist:
-        return f"{title}（{album_artist}）"  # noqa: RUF001
-    return title or ""
-
-
 class Lyrics(BaseModel):
     lines: list[tuple[float, str]]  # seconds, text
     active: int = -1
@@ -101,6 +95,28 @@ async def life(_app: FastAPI):
 
 app = FastAPI(default_response_class=HTMLResponse, lifespan=life, debug=True)
 app.mount("/style", StaticFiles(packages=[(NAME, "style")]), name="style")
+
+
+def full_title(title: str | None, album_artist: str | None = None) -> str:
+    if title and album_artist:
+        return f"{title}（{album_artist}）"  # noqa: RUF001
+    return title or ""
+
+
+def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
+    if not title:
+        return []
+
+    aa_suffix = f"（{album_artist}）" if album_artist else ""  # noqa: RUF001
+    queries = {}
+    queries[f"{title}{aa_suffix}"] = 1
+    queries[title] = 1
+
+    for delim in ("(", "（", "[", "ft.", "feat."):  # noqa: RUF001
+        queries[start := title.split(delim, 1)[0].rstrip()] = 1
+        queries[f"{start}{aa_suffix}"] = 1
+
+    return list(queries)  # deduplicated and ordered
 
 
 @backoff.on_exception(
@@ -172,13 +188,10 @@ async def _events() -> AsyncIterable[JSEvent]:
         if info.title and (info.title or "", info.album_artist or "") != (
             title, album_artist,
         ):
-            ft = full_title(info.title, info.album_artist)
-            yield Notice(msg=f"Looking up {ft}...")
-            url, lrc = await fetch_thwiki(ft)
-
-            if not lrc:
-                yield Notice(msg=f"Looking up {info.title}...")
-                url, lrc = await fetch_thwiki(info.title)
+            url, lrc = ("", None)
+            for query in possible_queries(info.title, info.album_artist):
+                yield Notice(msg=f"Looking up {query}...")
+                url, lrc = await fetch_thwiki(query)
 
             title, album_artist = info.title, info.album_artist
             yield SetTrack(title=title, album_artist=album_artist)
