@@ -130,12 +130,10 @@ async def update() -> AsyncIterable[State]:
 
         mediamanager = await MediaManager.request_async()
         if not (sessions := mediamanager.get_sessions()):
+            await asyncio.sleep(0.9)
             continue
 
-        if not (active := [s.source_app_user_model_id for s in sessions]):
-            continue
-
-        pnp = await PyNowPlaying.create(aumid=active[0])
+        pnp = await PyNowPlaying.create(sessions[0].source_app_user_model_id)
         if not (info := await pnp.get_media_info()):
             continue
 
