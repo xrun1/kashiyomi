@@ -107,9 +107,11 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
     queries[title] = 1
 
     for delim in ("(", "（", "[", "ft.", "feat."):  # noqa: RUF001
-        queries[start := title.split(delim, 1)[0].rstrip()] = 1
+        start = title.split(delim, 1)[0].rstrip()
         queries[f"{start}{aa_suffix}"] = 1
+        queries[start] = 1
 
+    log.info("Will try queries: %r", list(queries))
     return list(queries)  # deduplicated and ordered
 
 
