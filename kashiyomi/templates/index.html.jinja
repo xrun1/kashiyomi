@@ -67,6 +67,7 @@
                     if (nav.childElementCount === 1) {
                         setActiveChild(content)
                         setActiveChild(btn)
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                 
                 } else if (event.type === "SetActiveLine") {
