@@ -1,5 +1,5 @@
 [project]
-name = "th3l"
+name = "kashiyomi"
 version = "0.1.0"
 requires-python = "==3.12.*"
 dependencies = [
@@ -31,7 +31,7 @@ requires = ["setuptools >= 45", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project.scripts]
-th3l = "th3l.__main__:run"
+kashiyomi = "kashiyomi.__main__:run"
 
 [tool.basedpyright]
 pythonVersion = "3.12"

@@ -273,6 +273,59 @@ wheels = [
 ]
 
 [[package]]
+name = "kashiyomi"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "backoff" },
+    { name = "docopt-ng" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "jinja2" },
+    { name = "py-now-playing" },
+    { name = "pydantic" },
+    { name = "pylrc" },
+    { name = "uvicorn" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "basedpyright" },
+    { name = "ipdb" },
+    { name = "ipython-autoimport" },
+    { name = "ptipython" },
+    { name = "pympler" },
+    { name = "pyperclip" },
+    { name = "rich" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "backoff", specifier = ">=2.2.1" },
+    { name = "docopt-ng", specifier = ">=0.9.0,<0.10" },
+    { name = "fastapi", specifier = ">=0.165.0,<0.166" },
+    { name = "httpx", specifier = ">=0.28.1,<0.29" },
+    { name = "jinja2", specifier = ">=3.1.6,<3.2" },
+    { name = "py-now-playing", git = "https://github.com/ABUCKY0/py-now-playing.git" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pylrc", specifier = ">=0.1.2" },
+    { name = "uvicorn", specifier = ">=0.34.2,<0.35" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "basedpyright", specifier = ">=1.31.5,<1.32" },
+    { name = "ipdb", specifier = ">=0.13.13,<0.14" },
+    { name = "ipython-autoimport", specifier = ">=0.5.1,<0.6" },
+    { name = "ptipython", specifier = ">=1.0.1,<1.1" },
+    { name = "pympler", specifier = ">=1.1,<1.2" },
+    { name = "pyperclip", specifier = ">=1.9.0,<1.10" },
+    { name = "rich", specifier = ">=14.0.0,<14.1" },
+    { name = "ruff", specifier = "==0.13.2" },
+]
+
+[[package]]
 name = "markdown-it-py"
 version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -636,59 +689,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/48/bb/3d8757f21e9a53d9035c9eb039a777047139a16bfdbedfc7a58241c3d914/starlette-1.10.0.tar.gz", hash = "sha256:b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b", size = 2734356, upload-time = "2026-10-24T15:04:12.342Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl", hash = "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4", size = 80571, upload-time = "2026-10-24T15:04:10.371Z" },
-]
-
-[[package]]
-name = "th3l"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "backoff" },
-    { name = "docopt-ng" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "jinja2" },
-    { name = "py-now-playing" },
-    { name = "pydantic" },
-    { name = "pylrc" },
-    { name = "uvicorn" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "basedpyright" },
-    { name = "ipdb" },
-    { name = "ipython-autoimport" },
-    { name = "ptipython" },
-    { name = "pympler" },
-    { name = "pyperclip" },
-    { name = "rich" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "backoff", specifier = ">=2.2.1" },
-    { name = "docopt-ng", specifier = ">=0.9.0,<0.10" },
-    { name = "fastapi", specifier = ">=0.165.0,<0.166" },
-    { name = "httpx", specifier = ">=0.28.1,<0.29" },
-    { name = "jinja2", specifier = ">=3.1.6,<3.2" },
-    { name = "py-now-playing", git = "https://github.com/ABUCKY0/py-now-playing.git" },
-    { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "pylrc", specifier = ">=0.1.2" },
-    { name = "uvicorn", specifier = ">=0.34.2,<0.35" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "basedpyright", specifier = ">=1.31.5,<1.32" },
-    { name = "ipdb", specifier = ">=0.13.13,<0.14" },
-    { name = "ipython-autoimport", specifier = ">=0.5.1,<0.6" },
-    { name = "ptipython", specifier = ">=1.0.1,<1.1" },
-    { name = "pympler", specifier = ">=1.1,<1.2" },
-    { name = "pyperclip", specifier = ">=1.9.0,<1.10" },
-    { name = "rich", specifier = ">=14.0.0,<14.1" },
-    { name = "ruff", specifier = "==0.13.2" },
 ]
 
 [[package]]
