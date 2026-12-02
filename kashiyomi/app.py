@@ -189,6 +189,7 @@ async def _events() -> AsyncIterable[JSEvent]:
                 yield Notice(msg=f"Looking up {query}...")
                 url, lrc = await fetch_thwiki(query)
                 if lrc:
+                    log.info("Success with %r", query)
                     break
 
             title, album_artist = info.title, info.album_artist
