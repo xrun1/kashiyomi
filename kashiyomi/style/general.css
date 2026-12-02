@@ -93,6 +93,10 @@ body:has(#follow:checked) #lyrics .content .active {
     text-align: right;
 }
 
+#follow {
+    filter: grayscale(0.8) contrast(3);
+}
+
 body:has(.content.active:not(.timed)) #follow-label {
     opacity: 0.25;
 }
