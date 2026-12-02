@@ -89,4 +89,5 @@ body:has(#follow:checked) #lyrics .content .active {
 #follow-label {
     background: var(--backgrounds);
     padding-block: 0.25rem;
+    text-align: right;
 }
