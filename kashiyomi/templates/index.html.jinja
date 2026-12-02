@@ -56,6 +56,10 @@
 
                 }
             }
+                        
+            function scrollToActiveLine() {
+                scrollToLine(holder.querySelector(".content.active .active"))
+            }
 
             source.addEventListener("error", console.error)
             source.addEventListener("message", message => {
@@ -88,6 +92,7 @@
                     btn.onclick = () => {
                         setActiveChild(btn)
                         setActiveChild(content)
+                        scrollToActiveLine()
                     }
                     versions.append(btn)
 
@@ -106,7 +111,7 @@
 
                         if (! content.classList.contains("active")) return
                         if (! follow.checked) return
-                        scrollToLine(line)
+                        scrollToActiveLine()
                     })
                 }
             })
