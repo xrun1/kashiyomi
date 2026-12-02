@@ -77,6 +77,7 @@
                 } else if (event.type === "SetLyrics") {
                     const content = document.createElement("div")
                     content.classList.add("content")
+                    if (event.lyrics.is_timed) content.classList.add("timed")
                     content.setAttribute("for", event.tab)
                     content.append(...event.lyrics.lines.map(ln => {
                         if (! ln[1]) return document.createElement("br")

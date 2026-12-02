@@ -91,3 +91,7 @@ body:has(#follow:checked) #lyrics .content .active {
     padding-block: 0.25rem;
     text-align: right;
 }
+
+body:has(.content.active:not(.timed)) #follow-label {
+    opacity: 0.25;
+}
