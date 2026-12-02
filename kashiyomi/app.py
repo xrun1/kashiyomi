@@ -129,6 +129,7 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
     ),
     max_tries=5,
     backoff_log_level=logging.WARNING,
+    logger="uvicorn",
 )
 async def fetch_thwiki_url(url: str) -> str | None:
     if url not in lrc_cache:
