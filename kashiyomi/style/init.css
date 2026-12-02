@@ -5,6 +5,7 @@
 :root {
     --backgrounds: lightyellow;
     --text: black;
+    --text-dim: gray;
     --accent: crimson;
     --accent-dim: firebrick;
 }
