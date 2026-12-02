@@ -8,12 +8,15 @@ body {
     color: var(--text);
     font-family: var(--sans);
     font-size: 1.6rem;
-    padding-inline: 0.75rem;
     padding-bottom: 0.75rem;
 
     display: grid;
     place-items: center;
     min-height: 100vh;
+}
+    
+body > * {
+    padding-inline: 0.75rem;
 }
 
 #notice {
