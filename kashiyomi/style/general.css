@@ -64,6 +64,7 @@ nav {
 
 #lyrics {
     text-align: center;
+    align-self: start;
 }
 
 #lyrics .content {
