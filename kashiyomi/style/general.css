@@ -1,5 +1,6 @@
 html {
     font-size: 62.5%;
+    scroll-padding-top: 2.5rem;
 }
 
 body {
@@ -8,11 +9,11 @@ body {
     font-family: var(--sans);
     font-size: 1.6rem;
     padding-inline: 0.75rem;
-    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
 
     display: grid;
     place-items: center;
-    height: 100vh;
+    min-height: 100vh;
 }
 
 #notice {
@@ -29,27 +30,32 @@ body {
     display: none;
 }
 
-nav:has(> *):not(:has(> * + *)) {
-    display: none;
-}
-
 nav {
-    padding-bottom: 0.75rem;
+    display: flex;
+    padding-block: 0.25rem;
+    width: 100%;
+    position: sticky;
+    top: 0;
+    background: var(--backgrounds);
 }
 
-nav > button {
+#versions {
+    flex-grow: 1;
+}
+
+#versions button {
     background: none;
     border: none;
     color: var(--accent);
     cursor: pointer;
 }
 
-nav > button:not(.active) {
+#versions button:not(.active) {
     color: var(--text);
     opacity: 0.75;
 }
 
-nav > button:hover {
+#versions button:hover {
     color: var(--accent);
 }
 
@@ -66,6 +72,10 @@ nav > button:hover {
 }
 
 #lyrics .content .active {
+    color: var(--accent-dim);
+}
+
+body:has(#follow:checked) #lyrics .content .active {
     color: var(--accent);
 }
 

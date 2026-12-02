@@ -11,16 +11,23 @@
         <link rel=icon href=/style/favicon.ico type=image/x-icon>
     </head>
     <body>
+        <nav>
+            <div id=versions></div>
+            <label id=follow-label>
+                <input type="checkbox" id=follow checked> Follow
+            </label>
+        </nav>
+
+        <div id=lyrics></div>
+
         <div id=notice></div>
-        <div id=lyrics>
-            <nav></nav>
-            <div></div>
-        </div>
 
         <script>
+            const nav = document.querySelector("nav")
+            const versions = document.querySelector("#versions")
+            const follow = document.querySelector("#follow")
+            const holder = document.querySelector("#lyrics")
             const notice = document.querySelector("#notice")
-            const nav = document.querySelector("#lyrics > nav")
-            const holder = document.querySelector("#lyrics > div")
             const source = new EventSource("/events")
 
             function setActiveChild(child) {
@@ -28,6 +35,26 @@
                     el => el.classList.remove("active")
                 )
                 child.classList.add("active")
+            }
+
+            function scrollToLine(line) {
+                if (! line) return
+                const rect = line.getBoundingClientRect()
+                
+                if (rect.bottom >= window.innerHeight) {
+                    line.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                        inline: "nearest",
+                    })
+                } else if (rect.top < nav.offsetHeight) {
+                    line.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                        inline: "nearest",
+                    })
+
+                }
             }
 
             source.addEventListener("error", console.error)
@@ -40,7 +67,7 @@
 
                 } else if (event.type === "SetTrack") {
                     document.title = event.title + " | {{DISPLAY_NAME}}"
-                    nav.replaceChildren()
+                    versions.replaceChildren()
                     holder.replaceChildren()
 
                 } else if (event.type === "SetLyrics") {
@@ -62,9 +89,9 @@
                         setActiveChild(btn)
                         setActiveChild(content)
                     }
-                    nav.append(btn)
+                    versions.append(btn)
 
-                    if (nav.childElementCount === 1) {
+                    if (versions.childElementCount === 1) {
                         setActiveChild(content)
                         setActiveChild(btn)
                         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -78,24 +105,15 @@
                         setActiveChild(line)
 
                         if (! content.classList.contains("active")) return
-                        const rect = line.getBoundingClientRect()
-                        
-                        if (rect.bottom >= window.innerHeight) {
-                            line.scrollIntoView({
-                                behavior: "smooth",
-                                block: "start",
-                                inline: "nearest",
-                            })
-                        } else if (rect.top < 0) {
-                            line.scrollIntoView({
-                                behavior: "smooth",
-                                block: "center",
-                                inline: "nearest",
-                            })
-
-                        }
+                        if (! follow.checked) return
+                        scrollToLine(line)
                     })
                 }
+            })
+
+            follow.addEventListener("change", ev => {
+                if (! ev.target.checked) return
+                scrollToLine(holder.querySelector(".content.active .active"))
             })
         </script>
     </body>
