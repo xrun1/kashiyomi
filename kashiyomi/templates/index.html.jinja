@@ -30,11 +30,11 @@
             const notice = document.querySelector("#notice")
             const source = new EventSource("/events")
 
-            function setActiveChild(child) {
-                child.parentNode.childNodes.forEach(
+            function setActiveChild(child, parent) {
+                (parent ?? child?.parentNode)?.childNodes?.forEach(
                     el => el.classList.remove("active")
                 )
-                child.classList.add("active")
+                if (child) child.classList.add("active")
             }
 
             function scrollToLine(line) {
@@ -107,8 +107,7 @@
                     holder.childNodes.forEach(content => {
                         if (content.getAttribute("for") != event.tab) return
                         const line = content.childNodes[event.line]
-                        if (! line) return
-                        setActiveChild(line)
+                        setActiveChild(line, content)
 
                         if (! content.classList.contains("active")) return
                         if (! follow.checked) return
