@@ -27,7 +27,7 @@ from winrt.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionManager as MediaManager,
 )
 
-from . import DISPLAY_NAME, NAME
+from . import DISPLAY_NAME, HOMEPAGE, NAME, __version__
 
 RETRIABLE_STATUS = {
     408, 429, 500, 502, 503, 504,
@@ -41,7 +41,8 @@ ENV = jinja2.Environment(loader=LOADER, autoescape=jinja2.select_autoescape())
 TEMPLATES = Jinja2Templates(env=ENV)
 UPDATE = Event()
 EXIT = Event()
-net = AsyncClient(follow_redirects=True, timeout=20)
+headers = {"User-Agent": f"{NAME} v{__version__} ({HOMEPAGE})"}
+net = AsyncClient(follow_redirects=True, timeout=20, headers=headers)
 lrc_cache: dict[str, str | None] = {}
 
 if os.getenv("UVICORN_RELOAD"):

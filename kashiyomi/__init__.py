@@ -1,3 +1,5 @@
 NAME = "kashiyomi"
 DISPLAY_NAME = "歌詞よみ"
+AUTHOR = "xrun1"
+HOMEPAGE = f"https://github.com/{AUTHOR}/{NAME}"
 __version__ = "0.1.0"
