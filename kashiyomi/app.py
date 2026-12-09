@@ -146,6 +146,7 @@ async def fetch_thwiki_url(url: str) -> str | None:
 async def fetch_thwiki(
     query: str, index: int = 1, lang: Literal["all", "ja", "zh"] = "ja",
 ) -> tuple[str, str | None]:
+    query = quote(query, safe=" ", errors="ignore")
     url = f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc"
     return url, await fetch_thwiki_url(url)
 
