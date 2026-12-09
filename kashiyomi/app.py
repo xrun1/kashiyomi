@@ -110,6 +110,8 @@ class SetTrack(JSEvent):
 class SetLyrics(JSEvent):
     tab: str
     lyrics: Lyrics
+    language: str = "ja"
+    tab_name_language: str = "und"
 
 
 class SetActiveLine(JSEvent):

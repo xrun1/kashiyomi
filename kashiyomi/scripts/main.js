@@ -128,6 +128,7 @@ source.addEventListener("message", message => {
         content.classList.add("content")
         if (event.lyrics.is_timed) content.classList.add("timed")
         content.setAttribute("for", event.tab)
+        content.setAttribute("lang", event.language)
         content.append(...event.lyrics.lines.map(ln => {
             if (! ln[1]) return document.createElement("br")
             const el = document.createElement("div")
@@ -139,6 +140,7 @@ source.addEventListener("message", message => {
         const btn = document.createElement("button")
         btn.textContent = event.tab || "Default"
         btn.setAttribute("for", event.tab)
+        btn.setAttribute("lang", event.tab_name_language)
         btn.onclick = () => {
             setActiveChild(btn)
             setActiveChild(content)
