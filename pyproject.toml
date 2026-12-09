@@ -12,6 +12,7 @@ dependencies = [
     "pylrc>=0.1.2",
     "backoff>=2.2.1",
     "pydantic>=2.14.4",
+    "appdirs>=1.4.4",
 ]
 
 [dependency-groups]

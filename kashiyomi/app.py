@@ -3,16 +3,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from collections.abc import AsyncIterable
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
 from threading import Event
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+from urllib.parse import quote, unquote
 
 import backoff
 import httpx
 import jinja2
 import pylrc
+from appdirs import user_data_dir
 from fastapi import FastAPI, Request
+from fastapi.datastructures import URL
 from fastapi.responses import (
     HTMLResponse,
     Response,
@@ -27,7 +31,14 @@ from winrt.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionManager as MediaManager,
 )
 
+from kashiyomi.utils import encode_fs_name
+
 from . import DISPLAY_NAME, HOMEPAGE, NAME, __version__
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterable
+
+    from PIL import Image
 
 RETRIABLE_STATUS = {
     408, 429, 500, 502, 503, 504,
@@ -43,7 +54,23 @@ UPDATE = Event()
 EXIT = Event()
 headers = {"User-Agent": f"{NAME} v{__version__} ({HOMEPAGE})"}
 net = AsyncClient(follow_redirects=True, timeout=20, headers=headers)
-lrc_cache: dict[str, str | None] = {}
+DATA_DIR = Path(user_data_dir(NAME, roaming=True))
+LRC_CACHE = DATA_DIR / "Saved"
+NET_ERRORS = (
+    httpx.NetworkError,
+    httpx.TimeoutException,
+    httpx.HTTPStatusError,
+    httpx.RemoteProtocolError,
+)
+
+
+async def fixed_thumbnail_to_image(self, thumbnail) -> Image.Image | None:
+    # Original hangs if e.g. browser youtube tab is bound to but we're offline;
+    # we don't do anything with thumbnails so:
+    return None
+
+
+PyNowPlaying.thumbnail_to_image = fixed_thumbnail_to_image
 
 if os.getenv("UVICORN_RELOAD"):
     # Fix browser reusing cached files at reload despite disk modifications
@@ -112,18 +139,13 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
         queries[f"{start}{aa_suffix}"] = 1
         queries[start] = 1
 
-    log.info("Will try queries: %r", list(queries))
+    log.info("Possible queries: %r", list(queries))
     return list(queries)  # deduplicated and ordered
 
 
 @backoff.on_exception(
     wait_gen=backoff.expo,
-    exception=(
-        httpx.NetworkError,
-        httpx.TimeoutException,
-        httpx.HTTPStatusError,
-        httpx.RemoteProtocolError,
-    ),
+    exception=NET_ERRORS,
     giveup=lambda e: (
         isinstance(e, httpx.HTTPStatusError) and
         e.response.status_code not in RETRIABLE_STATUS
@@ -132,21 +154,56 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
     backoff_log_level=logging.WARNING,
     logger="uvicorn",
 )
-async def fetch_thwiki_url(url: str) -> str | None:
-    if url not in lrc_cache:
-        r = await net.get(url)
-        if r.status_code == 404:
-            lrc_cache[url] = None
-        else:
-            r.raise_for_status()
-            lrc_cache[url] = r.content.decode(errors="ignore")
-    return lrc_cache[url]
+async def fetch_thwiki_url(url: str | URL) -> str | None:
+    url = URL(url) if isinstance(url, str) else url
+    host = url.hostname or "_"
+    path = LRC_CACHE / host / encode_fs_name(unquote(url.path.lstrip("/")))
+
+    async def fetch() -> str | None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        r = await net.get(str(url))
+        r.raise_for_status()
+        path.write_text(text := r.content.decode(errors="ignore"), "utf-8")
+        return text
+
+    if not path.exists():
+        try:
+            log.info("First check for %s", url)
+            return await fetch()
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:
+                log.info("Nothing found for %s", url)
+                return None
+
+    stat = path.stat()
+    age = datetime.now() - datetime.fromtimestamp(stat.st_mtime)
+
+    try:
+        if not stat.st_size and age > timedelta(days=1):
+            log.info("%s empty result from >1 day ago, trying again", url)
+            return await fetch()
+        if age > timedelta(days=90):
+            log.info("%s result from >3 months ago, checking for update", url)
+            return await fetch()
+    except NET_ERRORS as e:
+        if isinstance(e, httpx.HTTPStatusError):
+            if e.response.status_code == 404:
+                log.info("%s update attempt found nothing")
+                return None
+        log.warning("Updating %r failed with %r, will use cached", url, e)
+
+    if not stat.st_size:
+        log.info("Returning empty cached result for %s", url)
+        return None
+    log.info("Returning cached result for %s", url)
+    return path.read_text("utf-8")
 
 
 async def fetch_thwiki(
     query: str, index: int = 1, lang: Literal["all", "ja", "zh"] = "ja",
 ) -> tuple[str, str | None]:
-    query = quote(query, safe=" ", errors="ignore")
+    query = quote(query, safe="", errors="ignore")
     url = f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc"
     return url, await fetch_thwiki_url(url)
 
@@ -192,7 +249,7 @@ async def _events() -> AsyncIterable[JSEvent]:
                 yield Notice(msg=f"Looking up {query}...")
                 url, lrc = await fetch_thwiki(query)
                 if lrc:
-                    log.info("Success with %r", query)
+                    log.info("Found lyrics with query %r", query)
                     break
 
             title, album_artist = info.title, info.album_artist
