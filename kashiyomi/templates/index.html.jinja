@@ -14,7 +14,7 @@
         <nav>
             <div id=versions></div>
             <label id=follow-label>
-                <input type="checkbox" id=follow checked> Follow
+                <input type="checkbox" id=follow> Follow
             </label>
         </nav>
 
@@ -29,6 +29,37 @@
             const holder = document.querySelector("#lyrics")
             const notice = document.querySelector("#notice")
             const source = new EventSource("/events")
+
+            function setCookie(name, obj) {
+                const body = encodeURIComponent(JSON.stringify(obj))
+                const age = `; max-age=${60 * 60 * 24 * 400}`
+                document.cookie = `${name}=${body}; path=/; samesite=lax` + age
+            }
+
+            function getCookie(name, _default=undefined) {
+                for (const cookie of document.cookie.split("; "))
+                    if (cookie.split("=")[0] === name)
+                        return JSON.parse(decodeURIComponent(cookie.split("=")[1]))
+                return _default
+            }
+
+            function getParam(name, _default=undefined) {
+                return (new URLSearchParams(window.location.search)).get(name) 
+                    ?? getCookie(name, _default)
+            }
+
+            function setParams(push, params) {
+                const usp = new URLSearchParams(window.location.search)
+                for (const [k, v] of Object.entries(params)) {
+                    usp.set(k, v)
+                    setCookie(k, v)
+                }
+                const newUrl = `${window.location.pathname}?${usp}`
+                if (push)
+                    history.pushState(null, "", newUrl)
+                else
+                    history.replaceState(null, "", newUrl)
+            }
 
             function setActiveChild(child, parent) {
                 (parent ?? child?.parentNode)?.childNodes?.forEach(
@@ -116,7 +147,10 @@
                 }
             })
 
+            follow.checked = getParam("follow", "1") == "1"
+
             follow.addEventListener("change", ev => {
+                setParams(false, {follow: ev.target.checked ? "1" : "0"})
                 if (! ev.target.checked) return
                 scrollToLine(holder.querySelector(".content.active .active"))
             })
