@@ -76,6 +76,22 @@
                     (title ? title + " | " : "") + "{{DISPLAY_NAME}}"
             }
 
+            function syncInputs() {
+                follow.checked = getParam("follow", "1") == "1"
+
+                const aumid = getParam("aumid")
+                aumids.querySelectorAll("[type=radio]").forEach(el => {
+                    if (aumid ===  el.value) el.checked = true
+                })
+                changeAumid(aumid)
+            }
+                            
+            function changeAumid(aumid, pushHistory=false) {
+                setParams(pushHistory, {aumid})
+                announceSelectedAumid()
+                if (aumid === "Off") resetTrack()
+            }
+
             function setActiveChild(child, parent) {
                 (parent ?? child?.parentNode)?.childNodes?.forEach(
                     el => el.classList.remove("active")
@@ -122,18 +138,15 @@
                         radio.setAttribute("type", "radio")
                         radio.setAttribute("name", "aumid")
                         radio.setAttribute("value", aumid)
-                        if (getParam("aumid") === aumid) radio.checked = true
                         radio.addEventListener("change", ev => {
-                            setParams(true, {aumid})
-                            announceSelectedAumid()
-                            if (aumid === "Off") resetTrack()
+                            changeAumid(aumid, true)
                         })
-
                         const label = document.createElement("label")
                         label.textContent = " " + aumid.replace(/\.exe$/i, "")
                         label.prepend(radio)
                         return label
                     }))
+                    syncInputs()
 
                 } else if (event.type === "SetTrack") {
                     resetTrack(event.title)
@@ -180,13 +193,13 @@
                 }
             })
 
-            follow.checked = getParam("follow", "1") == "1"
-
             follow.addEventListener("change", ev => {
                 setParams(false, {follow: ev.target.checked ? "1" : "0"})
                 if (! ev.target.checked) return
                 scrollToLine(holder.querySelector(".content.active .active"))
             })
+            syncInputs()
+            window.addEventListener("popstate", syncInputs)
         </script>
     </body>
 </html>
