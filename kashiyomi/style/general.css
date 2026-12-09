@@ -53,6 +53,10 @@ nav {
     flex-grow: 1;
 }
 
+#versions:not(:has(> button:nth-child(2))) > * {
+    display: none;
+}
+
 #versions button {
     background: var(--backgrounds);
     border: none;
