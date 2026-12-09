@@ -104,8 +104,10 @@ body:has(#follow:checked) #lyrics .content .active {
     text-align: right;
 }
 
-input[type="checkbox"], input[type="radio"] {
-    filter: grayscale(0.8) contrast(3);
+@media (prefers-color-scheme: light) {
+    input[type="checkbox"], input[type="radio"] {
+        filter: grayscale(0.8) contrast(3);
+    }
 }
 
 body:has(.content.active:not(.timed)) #follow-label {

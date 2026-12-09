@@ -8,4 +8,15 @@
     --text-dim: gray;
     --accent: crimson;
     --accent-dim: firebrick;
+    color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --backgrounds: hsl(240, 14%, 17%);
+        --text: white;
+        --text-dim: lightgray;
+        --accent: #4effde;
+        --accent-dim: #cefff6;
+    }
 }
