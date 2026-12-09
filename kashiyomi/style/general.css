@@ -35,6 +35,8 @@ body > * {
 
 nav {
     display: flex;
+    gap: 1rem;
+    align-items: center;
     width: 100%;
     position: sticky;
     top: 0;
@@ -52,10 +54,6 @@ nav {
     color: var(--accent);
     cursor: pointer;
     padding-block: 0.25rem;
-}
-
-#versions > button:first-child {
-    padding-left: 0;
 }
 
 #versions button:not(.active) {
@@ -97,7 +95,7 @@ body:has(#follow:checked) #lyrics .content .active {
     text-align: right;
 }
 
-#follow {
+input[type="checkbox"], input[type="radio"] {
     filter: grayscale(0.8) contrast(3);
 }
 

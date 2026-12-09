@@ -54,6 +54,7 @@ UPDATE = Event()
 EXIT = Event()
 headers = {"User-Agent": f"{NAME} v{__version__} ({HOMEPAGE})"}
 net = AsyncClient(follow_redirects=True, timeout=20, headers=headers)
+tracked_aumids: dict[str, str] = {}
 DATA_DIR = Path(user_data_dir(NAME, roaming=True))
 LRC_CACHE = DATA_DIR / "Saved"
 NET_ERRORS = (
@@ -95,6 +96,10 @@ class JSEvent(BaseModel):
 
 class Notice(JSEvent):
     msg: str
+
+
+class SetAumids(JSEvent):
+    aumids: list[str]
 
 
 class SetTrack(JSEvent):
@@ -218,11 +223,12 @@ def parse_lrc(lrc: str) -> tuple[Lyrics, dict[str, str]]:
     return (Lyrics(lines=lines), related_name_urls)
 
 
-async def _events() -> AsyncIterable[JSEvent]:
+async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
     title, album_artist = ("", "")
     all_lyrics: dict[str, Lyrics] = {}
     aumid: str | None = None
-    pnp: PyNowPlaying | None = None
+    last_aumids: list[str] = []
+    pnps: dict[str, PyNowPlaying] = {}
     log.info("Acquiring media sessions manager...")
     manager = await MediaManager.request_async()
 
@@ -233,10 +239,19 @@ async def _events() -> AsyncIterable[JSEvent]:
             await asyncio.sleep(0.9)
             continue
 
-        if (aum2 := sessions[0].source_app_user_model_id) != aumid or not pnp:
-            aumid = aum2
-            log.info("Bound to %s", aumid)
-            pnp = await PyNowPlaying.create(aumid=aumid)
+        aumids = [s.source_app_user_model_id for s in sessions]
+        if aumids != last_aumids:
+            yield SetAumids(aumids=aumids)
+            last_aumids = aumids
+
+        if not (aumid := tracked_aumids.get(client_ip)):
+            await asyncio.sleep(0.9)
+            continue
+
+        if aumid not in pnps:
+            pnps[aumid] = await PyNowPlaying.create(aumid)
+
+        pnp = pnps[aumid]
 
         if not (info := await pnp.get_media_info()):
             continue
@@ -304,10 +319,18 @@ async def _events() -> AsyncIterable[JSEvent]:
 
 
 @app.get("/events", response_class=EventSourceResponse)
-async def events() -> AsyncIterable[ServerSentEvent]:
-    async for event in _events():
+async def events(request: Request) -> AsyncIterable[ServerSentEvent]:
+    assert request.client
+    async for event in _events(request.client.host):
         # yielding events directly = incomplete serialize due to subclassing
         yield ServerSentEvent(data=event)
+
+
+@app.get("/track/{aumid}")
+async def track(request: Request, aumid: str) -> Response:
+    assert request.client
+    tracked_aumids[request.client.host] = aumid
+    return Response()
 
 
 @app.get("/")

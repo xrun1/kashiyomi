@@ -12,6 +12,7 @@
     </head>
     <body>
         <nav>
+            <div id=aumids></div>
             <div id=versions></div>
             <label id=follow-label>
                 <input type="checkbox" id=follow> Follow
@@ -24,6 +25,7 @@
 
         <script>
             const nav = document.querySelector("nav")
+            const aumids = document.querySelector("#aumids")
             const versions = document.querySelector("#versions")
             const follow = document.querySelector("#follow")
             const holder = document.querySelector("#lyrics")
@@ -60,6 +62,12 @@
                 else
                     history.replaceState(null, "", newUrl)
             }
+                            
+            function announceSelectedAumid() {
+                const aumid = getParam("aumid")
+                if (! aumid) return
+                fetch(`/track/${aumid}`).catch(console.error)
+            }
 
             function setActiveChild(child, parent) {
                 (parent ?? child?.parentNode)?.childNodes?.forEach(
@@ -92,6 +100,7 @@
                 scrollToLine(holder.querySelector(".content.active .active"))
             }
 
+            source.addEventListener("open", announceSelectedAumid)
             source.addEventListener("error", console.error)
             source.addEventListener("message", message => {
                 event = JSON.parse(message.data)
@@ -99,6 +108,24 @@
 
                 if (event.type === "Notice") {
                     notice.textContent = event.msg
+
+                } else if (event.type === "SetAumids") {
+                    aumids.replaceChildren(...event.aumids.map(aumid => {
+                        const radio = document.createElement("input") 
+                        radio.setAttribute("type", "radio")
+                        radio.setAttribute("name", "aumid")
+                        radio.setAttribute("value", aumid)
+                        if (getParam("aumid") === aumid) radio.checked = true
+                        radio.addEventListener("change", ev => {
+                            setParams(true, {aumid})
+                            announceSelectedAumid()
+                        })
+
+                        const label = document.createElement("label")
+                        label.textContent = " " + aumid.replace(/\.exe$/i, "")
+                        label.prepend(radio)
+                        return label
+                    }))
 
                 } else if (event.type === "SetTrack") {
                     document.title = event.title + " | {{DISPLAY_NAME}}"
