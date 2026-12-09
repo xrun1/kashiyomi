@@ -127,7 +127,8 @@ async def life(_app: FastAPI):
 
 
 app = FastAPI(default_response_class=HTMLResponse, lifespan=life, debug=True)
-app.mount("/style", StaticFiles(packages=[(NAME, "style")]), name="style")
+app.mount("/style", StaticFiles(packages=[(NAME, "style")]), "style")
+app.mount("/scripts", StaticFiles(packages=[(NAME, "scripts")]), "scripts")
 
 
 def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
