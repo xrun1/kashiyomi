@@ -44,6 +44,11 @@ nav {
     place-self: start;
 }
 
+#aumids {
+    display: flex;
+    gap: 1rem;
+}
+
 #versions {
     flex-grow: 1;
 }
