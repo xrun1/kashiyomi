@@ -54,6 +54,10 @@ nav {
     padding-block: 0.25rem;
 }
 
+#versions > button:first-child {
+    padding-left: 0;
+}
+
 #versions button:not(.active) {
     color: var(--text-dim);
 }
