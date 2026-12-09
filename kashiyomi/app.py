@@ -241,13 +241,14 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
 
         aumids = [s.source_app_user_model_id for s in sessions]
         if aumids != last_aumids:
-            yield SetAumids(aumids=aumids)
+            yield SetAumids(aumids=["Off", *aumids])
             for old in last_aumids:
                 if old not in aumids:
                     pnps.pop(old, None)
             last_aumids = aumids
 
-        if not (aumid := tracked_aumids.get(client_ip)):
+        if not (aumid := tracked_aumids.get(client_ip)) or aumid == "Off":
+            title, album_artist = ("", "")
             await asyncio.sleep(0.9)
             continue
 

@@ -69,6 +69,13 @@
                 fetch(`/track/${aumid}`).catch(console.error)
             }
 
+            function resetTrack(title) {
+                versions.replaceChildren()
+                holder.replaceChildren()
+                document.title =
+                    (title ? title + " | " : "") + "{{DISPLAY_NAME}}"
+            }
+
             function setActiveChild(child, parent) {
                 (parent ?? child?.parentNode)?.childNodes?.forEach(
                     el => el.classList.remove("active")
@@ -119,6 +126,7 @@
                         radio.addEventListener("change", ev => {
                             setParams(true, {aumid})
                             announceSelectedAumid()
+                            if (aumid === "Off") resetTrack()
                         })
 
                         const label = document.createElement("label")
@@ -128,9 +136,7 @@
                     }))
 
                 } else if (event.type === "SetTrack") {
-                    document.title = event.title + " | {{DISPLAY_NAME}}"
-                    versions.replaceChildren()
-                    holder.replaceChildren()
+                    resetTrack(event.title)
 
                 } else if (event.type === "SetLyrics") {
                     const content = document.createElement("div")
