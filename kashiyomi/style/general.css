@@ -87,10 +87,6 @@ nav {
     display: none;
 }
 
-#lyrics .content .active {
-    color: var(--accent-dim);
-}
-
 body:has(#follow:checked) #lyrics .content .active {
     color: var(--accent);
 }
