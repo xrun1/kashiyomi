@@ -42,6 +42,7 @@ nav {
     top: 0;
     background: color-mix(in srgb, var(--backgrounds), transparent 10%);
     place-self: start;
+    user-select: none;
 }
 
 #aumids {
