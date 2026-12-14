@@ -7,6 +7,12 @@ const holder = document.querySelector("#lyrics")
 const notice = document.querySelector("#notice")
 const source = new EventSource("/events")
 
+let trackTitle = ""
+
+function minify(text) {
+    return text.toLowerCase().replace(/\s+/g, "")
+}
+
 function setCookie(name, obj) {
     const body = encodeURIComponent(JSON.stringify(obj))
     const age = `; max-age=${60 * 60 * 24 * 400}`
@@ -47,6 +53,7 @@ function announceSelectedAumid() {
 function resetTrack(title) {
     versions.replaceChildren()
     holder.replaceChildren()
+    trackTitle = title
     document.title = (title ? title + " | " : "") + baseTitle
 }
 
@@ -148,7 +155,9 @@ source.addEventListener("message", message => {
         }
         versions.append(btn)
 
-        if (versions.childElementCount === 1) {
+        if (versions.childElementCount === 1
+            || (event.tab && minify(trackTitle).includes(minify(event.tab)))
+        ) {
             setActiveChild(content)
             setActiveChild(btn)
             window.scrollTo({ top: 0, behavior: 'smooth' });
