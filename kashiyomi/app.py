@@ -151,39 +151,33 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
     return list(queries)  # deduplicated and ordered
 
 
-@backoff.on_exception(
-    wait_gen=backoff.expo,
-    exception=NET_ERRORS,
-    giveup=lambda e: (
-        isinstance(e, httpx.HTTPStatusError) and
-        e.response.status_code not in RETRIABLE_STATUS
-    ),
-    max_tries=5,
-    backoff_log_level=logging.WARNING,
-    logger="uvicorn",
-)
-async def fetch_thwiki_url(url: str | URL) -> str | None:
+async def fetch_thwiki_url(url: str | URL) -> str:
     url = URL(url) if isinstance(url, str) else url
     host = url.hostname or "_"
     path = LRC_CACHE / host / encode_fs_name(unquote(url.path.lstrip("/")))
 
-    async def fetch() -> str | None:
+    @backoff.on_exception(
+        wait_gen=backoff.expo,
+        exception=NET_ERRORS,
+        giveup=lambda e: (
+            isinstance(e, httpx.HTTPStatusError) and
+            e.response.status_code not in RETRIABLE_STATUS
+        ),
+        max_tries=5,
+        backoff_log_level=logging.WARNING,
+        logger="uvicorn",
+    )
+    async def fetch() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        r = await net.get(str(url))
-        if r.status_code == 404:
+        if (r := await net.get(str(url))).status_code == 404:
             path.touch()
-        r.raise_for_status()
-        path.write_text(text := r.content.decode(errors="ignore"), "utf-8")
-        return text
+        else:
+            r.raise_for_status()
+            path.write_text(r.content.decode(errors="ignore"), "utf-8")
 
     if not path.exists():
-        try:
-            log.info("First check for %s", url)
-            return await fetch()
-        except httpx.HTTPStatusError as e:
-            if e.response.status_code == 404:
-                log.info("Nothing found for %s", url)
-                return None
+        log.info("First check for %s", url)
+        await fetch()
 
     stat = path.stat()
     age = datetime.now() - datetime.fromtimestamp(stat.st_mtime)
@@ -191,22 +185,14 @@ async def fetch_thwiki_url(url: str | URL) -> str | None:
     try:
         if not stat.st_size and age > timedelta(days=7):
             log.info("%s empty result from >7 day ago, trying again", url)
-            return await fetch()
-        if age > timedelta(days=90):
+            await fetch()
+        elif age > timedelta(days=90):
             log.info("%s result from >3 months ago, checking for update", url)
-            return await fetch()
+            await fetch()
     except NET_ERRORS as e:
-        if isinstance(e, httpx.HTTPStatusError):
-            if e.response.status_code == 404:
-                log.info("%s update attempt found nothing")
-                return None
         log.warning("Updating %r failed with %r, will use cached", url, e)
 
-    if not stat.st_size:
-        log.info("Returning empty cached result for %s", url)
-        return None
-    log.info("Returning cached result for %s", url)
-    return path.read_text("utf-8")
+    return path.read_text("utf-8") if stat.st_size else ""
 
 
 async def fetch_thwiki(
@@ -267,45 +253,62 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
         if info.title and (info.title or "", info.album_artist or "") != (
             title, album_artist,
         ):
-            url, lrc = ("", None)
+            url, lrc = ("", "")
             for query in possible_queries(info.title, info.album_artist):
                 yield Notice(msg=f"Looking up {query}...")
-                url, lrc = await fetch_thwiki(query)
-                if lrc:
-                    log.info("Found lyrics with query %r", query)
-                    break
+                try:
+                    url, lrc = await fetch_thwiki(query)
+                except NET_ERRORS as e:
+                    log.exception("Fetch failed for %r", query)
+                    yield Notice(msg=f"{type(e).__name__}: {e}")
+                    await asyncio.sleep(2)
+                else:
+                    if lrc:
+                        log.info("Found lyrics for %r", query)
+                        break
+                    yield Notice(msg=f"Nothing found for {query}")
 
             title, album_artist = info.title, info.album_artist
             yield SetTrack(title=title, album_artist=album_artist)
             all_lyrics.clear()
 
             if not lrc:
-                yield Notice(msg=f"No lyrics found for {info.title}")
-            else:
-                yield Notice(msg="")
-                lyrics, related = parse_lrc(lrc)
-                done_urls = {url}
-                if lyrics:
-                    name = ""
-                    for name2, url2 in related.items():
-                        if url == url2:
-                            name = name2
-                            break
-                    all_lyrics[name] = lyrics
-                    yield SetLyrics(tab=name, lyrics=lyrics)
+                continue
 
-                while not all(r in done_urls for r in related.values()):
-                    for name2, url2 in related.copy().items():
-                        if url2 not in done_urls:
-                            yield Notice(msg=f"Fetching {name2!r}...")
-                            if (lrc := await fetch_thwiki_url(url2)):
-                                lyrics2, related2 = parse_lrc(lrc)
-                                if lyrics2.lines:
-                                    all_lyrics[name2] = lyrics2
-                                    yield SetLyrics(tab=name2, lyrics=lyrics2)
-                                related |= related2
-                                yield Notice(msg="")
-                                done_urls.add(url2)
+            yield Notice(msg="")
+            lyrics, related = parse_lrc(lrc)
+            done_urls = {url}
+            if lyrics:
+                name = ""
+                for name2, url2 in related.items():
+                    if url == url2:
+                        name = name2
+                        break
+                all_lyrics[name] = lyrics
+                yield SetLyrics(tab=name, lyrics=lyrics)
+
+            while not all(r in done_urls for r in related.values()):
+                for name2, url2 in related.copy().items():
+                    if url2 not in done_urls:
+                        yield Notice(msg=f"Fetching {name2!r}...")
+                        lrc = ""
+
+                        try:
+                            lrc = await fetch_thwiki_url(url2)
+                        except NET_ERRORS as e:
+                            log.exception("Fetch failed for version %r", url2)
+                            yield Notice(msg=f"{type(e).__name__}: {e}")
+                            await asyncio.sleep(2)
+
+                        if not lrc:
+                            continue
+                        lyrics2, related2 = parse_lrc(lrc)
+                        if lyrics2.lines:
+                            all_lyrics[name2] = lyrics2
+                            yield SetLyrics(tab=name2, lyrics=lyrics2)
+                        related |= related2
+                        yield Notice(msg="")
+                        done_urls.add(url2)
 
         for name, lyrics in all_lyrics.items():
             prev = lyrics.active
