@@ -169,8 +169,9 @@ async def fetch_thwiki_url(url: str | URL) -> str | None:
 
     async def fetch() -> str | None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
         r = await net.get(str(url))
+        if r.status_code == 404:
+            path.touch()
         r.raise_for_status()
         path.write_text(text := r.content.decode(errors="ignore"), "utf-8")
         return text
