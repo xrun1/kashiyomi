@@ -189,8 +189,8 @@ async def fetch_thwiki_url(url: str | URL) -> str | None:
     age = datetime.now() - datetime.fromtimestamp(stat.st_mtime)
 
     try:
-        if not stat.st_size and age > timedelta(days=1):
-            log.info("%s empty result from >1 day ago, trying again", url)
+        if not stat.st_size and age > timedelta(days=7):
+            log.info("%s empty result from >7 day ago, trying again", url)
             return await fetch()
         if age > timedelta(days=90):
             log.info("%s result from >3 months ago, checking for update", url)
