@@ -219,6 +219,8 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
     aumid: str | None = None
     last_aumids: list[str] = []
     pnps: dict[str, PyNowPlaying] = {}
+    yield SetAumids(aumids=["Off"])
+
     log.info("Acquiring media sessions manager...")
     manager = await MediaManager.request_async()
 
