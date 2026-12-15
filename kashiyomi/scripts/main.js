@@ -121,7 +121,7 @@ source.addEventListener("message", message => {
             radio.addEventListener("change", ev => {changeAumid(aumid, true)})
 
             const label = document.createElement("label")
-            label.textContent = " " + aumid.replace(/\.exe$/i, "")
+            label.textContent = " " + aumid.replace(/\.[a-z0-9]+$/i, "")
             label.prepend(radio)
             return label
         }))
