@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from threading import Event
-from typing import TYPE_CHECKING, Callable, Literal
+from typing import TYPE_CHECKING, Literal
 from urllib.parse import quote, unquote
 
 import backoff
@@ -63,6 +65,7 @@ NET_ERRORS = (
     httpx.HTTPStatusError,
     httpx.RemoteProtocolError,
 )
+encode_param = partial(quote, safe="", errors="ignore")
 
 
 async def fixed_thumbnail_to_image(self, thumbnail) -> Image.Image | None:
@@ -215,7 +218,7 @@ async def get_thwiki(url: str | URL) -> str:
 async def query_thwiki(
     query: str, index: int = 1, lang: Literal["all", "ja", "zh"] = "ja",
 ) -> tuple[str, str]:
-    query = quote(query, safe="", errors="ignore")
+    query = encode_param(query)
     url = f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc"
     return url, await get_thwiki(url)
 
@@ -231,8 +234,9 @@ async def get_lrclib(url: str | URL) -> str:
 async def query_lrclib(
     title: str, artist: str, album: str, duration: float,
 ) -> tuple[str, str]:
-    url = f"https://lrclib.net/api/get?track_name={title}"
-    url += f"&album_name={album}&artist_name={artist}&duration={duration:.1f}"
+    url = f"https://lrclib.net/api/get?track_name={encode_param(title)}"
+    url += f"&album_name={encode_param(album)}&"
+    url += f"artist_name={encode_param(artist)}&duration={duration:.1f}"
     return url, await get_lrclib(url)
 
 
@@ -241,7 +245,8 @@ async def get_lyricsovh(url: str | URL) -> str:
 
 
 async def query_lyricsovh(title: str, artist: str) -> tuple[str, str]:
-    url = f"https://api.lyrics.ovh/v1/{artist}/{title}"
+    url = "https://api.lyrics.ovh/v1"
+    url += f"/{encode_param(artist)}/{encode_param(title)}"
     return url, await get_lyricsovh(url)
 
 
