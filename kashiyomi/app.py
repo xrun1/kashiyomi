@@ -147,7 +147,6 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
         queries[f"{start}{aa_suffix}"] = 1
         queries[start] = 1
 
-    log.info("Possible queries: %r", list(queries))
     return list(queries)  # deduplicated and ordered
 
 
@@ -260,7 +259,7 @@ def parse_lrc(lrc: str) -> tuple[Lyrics, dict[str, str]]:
 
 
 async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
-    title, album_artist = ("", "")
+    now_title, now_album_artist = ("", "")
     all_lyrics: dict[str, Lyrics] = {}
     aumid: str | None = None
     last_aumids: list[str] = []
@@ -286,7 +285,7 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
             last_aumids = aumids
 
         if not (aumid := tracked_aumids.get(client_ip)) or aumid == "Off":
-            title, album_artist = ("", "")
+            now_title, now_album_artist = ("", "")
             await asyncio.sleep(0.9)
             continue
 
@@ -299,18 +298,9 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
             continue
 
         if info.title and (info.title or "", info.album_artist or "") != (
-            title, album_artist,
+            now_title, now_album_artist,
         ):
             url, lrc = ("", None)
-            for query in possible_queries(info.title, info.album_artist):
-                yield Notice(msg=f"Looking up {query} on THWiki...")
-                try:
-                    url, lrc = await query_thwiki(query)
-                    if lrc:
-                        break
-                except NET_ERRORS as e:
-                    yield Notice(msg=f"{type(e).__name__}: {e}")
-
             artist = info.artist or info.album_artist
             album = info.album_title
             tl = await pnp.get_timeline_properties()
@@ -324,6 +314,15 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
                 except NET_ERRORS as e:
                     yield Notice(msg=f"{type(e).__name__}: {e}")
 
+            for query in possible_queries(info.title, info.album_artist):
+                if lrc:
+                    break
+                yield Notice(msg=f"Looking up {query} on THWiki...")
+                try:
+                    url, lrc = await query_thwiki(query)
+                except NET_ERRORS as e:
+                    yield Notice(msg=f"{type(e).__name__}: {e}")
+
             if not lrc and artist:
                 yield Notice(msg=f"Looking up {info.title!r} on lyrics.ovh...")
                 try:
@@ -331,8 +330,8 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
                 except NET_ERRORS as e:
                     yield Notice(msg=f"{type(e).__name__}: {e}")
 
-            title, album_artist = info.title, info.album_artist
-            yield SetTrack(title=title, album_artist=album_artist)
+            now_title, now_album_artist = info.title, info.album_artist
+            yield SetTrack(title=now_title, album_artist=now_album_artist)
             all_lyrics.clear()
 
             if not lrc:
