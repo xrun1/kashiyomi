@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Event
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Callable, Literal
 from urllib.parse import quote, unquote
 
 import backoff
@@ -151,7 +151,9 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
     return list(queries)  # deduplicated and ordered
 
 
-async def fetch_thwiki_url(url: str | URL) -> str:
+async def fetch_lrc(
+    url: str | URL, extractor: Callable[[httpx.Response], str],
+) -> str:
     url = URL(url) if isinstance(url, str) else url
     host = url.hostname or "_"
     path = LRC_CACHE / host / encode_fs_name(unquote(url.path.lstrip("/")))
@@ -170,12 +172,20 @@ async def fetch_thwiki_url(url: str | URL) -> str:
     async def fetch() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         if (r := await net.get(str(url))).status_code == 404:
+            log.info("Nothing found for %s", url)
             path.touch()
         else:
-            r.raise_for_status()
-            path.write_text(r.content.decode(errors="ignore"), "utf-8")
+            try:
+                r.raise_for_status()
+            except NET_ERRORS:
+                log.exception("Fetch failed for %s", url)
+                raise
+            log.info("Success for %s", url)
+            path.write_text(extractor(r), "utf-8")
 
-    if not path.exists():
+    if path.exists():
+        log.info("Found cached result for %s", url)
+    else:
         log.info("First check for %s", url)
         await fetch()
 
@@ -195,16 +205,32 @@ async def fetch_thwiki_url(url: str | URL) -> str:
     return path.read_text("utf-8") if stat.st_size else ""
 
 
-async def fetch_thwiki(
+async def get_thwiki(url: str | URL) -> str:
+    return await fetch_lrc(url, lambda r: r.content.decode(errors="ignore"))
+
+
+async def query_thwiki(
     query: str, index: int = 1, lang: Literal["all", "ja", "zh"] = "ja",
-) -> tuple[str, str | None]:
+) -> tuple[str, str]:
     query = quote(query, safe="", errors="ignore")
     url = f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc"
-    return url, await fetch_thwiki_url(url)
+    return url, await get_thwiki(url)
+
+
+async def get_lyricsovh(url: str | URL) -> str:
+    return await fetch_lrc(url, lambda r: r.json()["lyrics"])
+
+
+async def query_lyricsovh(title: str, artist: str) -> tuple[str, str]:
+    url = f"https://api.lyrics.ovh/v1/{artist}/{title}"
+    return url, await get_lyricsovh(url)
 
 
 def parse_lrc(lrc: str) -> tuple[Lyrics, dict[str, str]]:
     lines = [(ln.time, ln.text) for ln in pylrc.parse(lrc)]
+    if lrc and not lines:  # likely plaintext
+        lines = [(0.0, ln) for ln in lrc.splitlines() if ln.strip()]
+
     related_name_urls = {
         split[0].split(":")[-1]: split[-1].removesuffix("]")
         for ln in lrc.splitlines()
@@ -259,22 +285,26 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
             for query in possible_queries(info.title, info.album_artist):
                 yield Notice(msg=f"Looking up {query}...")
                 try:
-                    url, lrc = await fetch_thwiki(query)
+                    url, lrc = await query_thwiki(query)
+                    if lrc:
+                        break
                 except NET_ERRORS as e:
-                    log.exception("Fetch failed for %r", query)
                     yield Notice(msg=f"{type(e).__name__}: {e}")
                     await asyncio.sleep(2)
-                else:
-                    if lrc:
-                        log.info("Found lyrics for %r", query)
-                        break
-                    yield Notice(msg=f"Nothing found for {query}")
+
+            if not lrc and (artist := info.artist or info.album_artist):
+                try:
+                    url, lrc = await query_lyricsovh(info.title, artist)
+                except NET_ERRORS as e:
+                    yield Notice(msg=f"{type(e).__name__}: {e}")
+                    await asyncio.sleep(2)
 
             title, album_artist = info.title, info.album_artist
             yield SetTrack(title=title, album_artist=album_artist)
             all_lyrics.clear()
 
             if not lrc:
+                yield Notice(msg=f"Nothing found for {info.title}")
                 continue
 
             yield Notice(msg="")
@@ -296,7 +326,7 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
                         lrc = ""
 
                         try:
-                            lrc = await fetch_thwiki_url(url2)
+                            lrc = await get_thwiki(url2)
                         except NET_ERRORS as e:
                             log.exception("Fetch failed for version %r", url2)
                             yield Notice(msg=f"{type(e).__name__}: {e}")
