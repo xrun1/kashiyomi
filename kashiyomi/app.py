@@ -420,6 +420,7 @@ async def browse(request: Request) -> Response:
         x.__name__: x for x in passthrough
     } | {
         "request": request,
+        "NAME": NAME,
         "DISPLAY_NAME": DISPLAY_NAME,
         "no_emoji": "&#xFE0E;",
     })

@@ -54,7 +54,7 @@ function resetTrack(title) {
     versions.replaceChildren()
     holder.replaceChildren()
     trackTitle = title
-    document.title = (title ? title + " | " : "") + baseTitle
+    document.title = (title ? title +  " " : "") + baseTitle
 }
 
 function syncInputs() {
