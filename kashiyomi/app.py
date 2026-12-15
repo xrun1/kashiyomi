@@ -152,11 +152,15 @@ def possible_queries(title: str | None, album_artist: str | None) -> list[str]:
 
 
 async def fetch_lrc(
-    url: str | URL, extractor: Callable[[httpx.Response], str],
+    url: str | URL,
+    extractor: Callable[[httpx.Response], str],
+    params_in_path: bool = False,
 ) -> str:
     url = URL(url) if isinstance(url, str) else url
     host = url.hostname or "_"
     path = LRC_CACHE / host / encode_fs_name(unquote(url.path.lstrip("/")))
+    if params_in_path:
+        path /= encode_fs_name(url.query)
 
     @backoff.on_exception(
         wait_gen=backoff.expo,
@@ -215,6 +219,22 @@ async def query_thwiki(
     query = quote(query, safe="", errors="ignore")
     url = f"https://lyrics.thwiki.cc/{query}.{index}.{lang}.lrc"
     return url, await get_thwiki(url)
+
+
+async def get_lrclib(url: str | URL) -> str:
+    return await fetch_lrc(
+        url,
+        lambda r: r.json().get("syncedLyrics") or r.json()["plainLyrics"],
+        params_in_path=True,
+    )
+
+
+async def query_lrclib(
+    title: str, artist: str, album: str, duration: float,
+) -> tuple[str, str]:
+    url = f"https://lrclib.net/api/get?track_name={title}"
+    url += f"&album_name={album}&artist_name={artist}&duration={duration:.1f}"
+    return url, await get_lrclib(url)
 
 
 async def get_lyricsovh(url: str | URL) -> str:
@@ -281,30 +301,43 @@ async def _events(client_ip: str) -> AsyncIterable[JSEvent]:
         if info.title and (info.title or "", info.album_artist or "") != (
             title, album_artist,
         ):
-            url, lrc = ("", "")
+            url, lrc = ("", None)
             for query in possible_queries(info.title, info.album_artist):
-                yield Notice(msg=f"Looking up {query}...")
+                yield Notice(msg=f"Looking up {query} on THWiki...")
                 try:
                     url, lrc = await query_thwiki(query)
                     if lrc:
                         break
                 except NET_ERRORS as e:
                     yield Notice(msg=f"{type(e).__name__}: {e}")
-                    await asyncio.sleep(2)
 
-            if not lrc and (artist := info.artist or info.album_artist):
+            artist = info.artist or info.album_artist
+            album = info.album_title
+            tl = await pnp.get_timeline_properties()
+
+            if not lrc and artist and album and tl and tl.end_time:
+                yield Notice(msg=f"Looking up {info.title} on LRCLib...")
+                try:
+                    url, lrc = await query_lrclib(
+                        info.title, artist, album, tl.end_time.total_seconds(),
+                    )
+                except NET_ERRORS as e:
+                    yield Notice(msg=f"{type(e).__name__}: {e}")
+
+            if not lrc and artist:
+                yield Notice(msg=f"Looking up {info.title!r} on lyrics.ovh...")
                 try:
                     url, lrc = await query_lyricsovh(info.title, artist)
                 except NET_ERRORS as e:
                     yield Notice(msg=f"{type(e).__name__}: {e}")
-                    await asyncio.sleep(2)
 
             title, album_artist = info.title, info.album_artist
             yield SetTrack(title=title, album_artist=album_artist)
             all_lyrics.clear()
 
             if not lrc:
-                yield Notice(msg=f"Nothing found for {info.title}")
+                if lrc is not None:  # Got at least a 404
+                    yield Notice(msg=f"No result for {info.title}")
                 continue
 
             yield Notice(msg="")
